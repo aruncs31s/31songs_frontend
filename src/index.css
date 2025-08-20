@@ -22,6 +22,21 @@ code {
   padding-bottom: 100px; /* Space for fixed player bar */
 }
 
+/* Album Art Styles */
+.album-art {
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.album-art:hover {
+  transform: scale(1.05);
+}
+
+.track-item:hover .album-art {
+  transform: scale(1.02);
+}
+
 .header {
   background-color: rgba(0, 0, 0, 0.5);
   padding: 1rem;

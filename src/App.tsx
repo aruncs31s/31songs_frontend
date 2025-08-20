@@ -14,9 +14,53 @@ interface Track {
   track: number | null;
   filePath: string;
   fileName: string;
+  hasAlbumArt: boolean;
+  albumArtKey: string | null;
 }
 
 const API_BASE = 'http://192.168.31.17:5000/api';
+
+// Album Art Component
+const AlbumArt: React.FC<{ 
+  track: Track; 
+  size?: number; 
+  className?: string;
+  style?: React.CSSProperties;
+}> = ({ 
+  track, 
+  size = 48, 
+  className = '',
+  style = {}
+}) => {
+  const [imageError, setImageError] = useState(false);
+  
+  if (!track.hasAlbumArt || !track.albumArtKey || imageError) {
+    return (
+      <div 
+        className={`track-icon ${className}`}
+        style={{ width: `${size}px`, height: `${size}px`, ...style }}
+      >
+        <Music size={size > 48 ? 24 : 20} />
+      </div>
+    );
+  }
+  
+  return (
+    <img
+      src={`${API_BASE}/albumart/${encodeURIComponent(track.albumArtKey)}`}
+      alt={`${track.album} cover`}
+      className={`album-art ${className}`}
+      style={{ 
+        width: `${size}px`, 
+        height: `${size}px`, 
+        objectFit: 'cover', 
+        borderRadius: '0.5rem',
+        ...style
+      }}
+      onError={() => setImageError(true)}
+    />
+  );
+};
 
 function App() {
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -237,11 +281,29 @@ function App() {
                       className={`track-item ${currentTrack?.id === track.id ? 'active' : ''}`}
                       onClick={() => playTrack(track)}
                     >
-                      <div className="track-icon">
-                        {currentTrack?.id === track.id && isPlaying ? (
-                          <Pause size={20} style={{ color: '#1DB954' }} />
-                        ) : (
-                          <Play size={20} />
+                      <div style={{ position: 'relative' }}>
+                        <AlbumArt track={track} size={48} />
+                        {currentTrack?.id === track.id && (
+                          <div 
+                            style={{
+                              position: 'absolute',
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              backgroundColor: 'rgba(0, 0, 0, 0.6)',
+                              borderRadius: '0.5rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                          >
+                            {isPlaying ? (
+                              <Pause size={20} style={{ color: '#1DB954' }} />
+                            ) : (
+                              <Play size={20} style={{ color: '#1DB954' }} />
+                            )}
+                          </div>
                         )}
                       </div>
                       
@@ -269,9 +331,7 @@ function App() {
           <div className="player-content">
             {/* Track Info */}
             <div className="player-track-info">
-              <div className="track-icon" style={{ width: '48px', height: '48px', marginRight: '12px' }}>
-                <Music size={20} />
-              </div>
+              <AlbumArt track={currentTrack} size={48} style={{ marginRight: '12px' }} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <p className="track-title" style={{ fontSize: '14px', fontWeight: 500, margin: 0 }}>
                   {currentTrack.title}
