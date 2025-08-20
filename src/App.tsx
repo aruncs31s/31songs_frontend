@@ -16,7 +16,7 @@ interface Track {
   fileName: string;
 }
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = 'http://192.168.31.17:5000/api';
 
 function App() {
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -269,12 +269,16 @@ function App() {
           <div className="player-content">
             {/* Track Info */}
             <div className="player-track-info">
-              <div className="track-icon">
+              <div className="track-icon" style={{ width: '48px', height: '48px', marginRight: '12px' }}>
                 <Music size={20} />
               </div>
-              <div style={{ minWidth: 0 }}>
-                <p className="track-title">{currentTrack.title}</p>
-                <p className="track-artist">{currentTrack.artist}</p>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <p className="track-title" style={{ fontSize: '14px', fontWeight: 500, margin: 0 }}>
+                  {currentTrack.title}
+                </p>
+                <p className="track-artist" style={{ fontSize: '12px', color: '#9ca3af', margin: 0 }}>
+                  {currentTrack.artist}
+                </p>
               </div>
             </div>
 

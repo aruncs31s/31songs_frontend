@@ -19,6 +19,7 @@ code {
   min-height: 100vh;
   background-color: #191414;
   color: white;
+  padding-bottom: 100px; /* Space for fixed player bar */
 }
 
 .header {
@@ -204,12 +205,19 @@ code {
   background-color: black;
   border-top: 1px solid #1f2937;
   padding: 1rem;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
 }
 
 .player-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
+  max-width: 100%;
 }
 
 .player-track-info {
@@ -218,13 +226,16 @@ code {
   gap: 1rem;
   flex: 1;
   min-width: 0;
+  max-width: 300px;
 }
+
 
 .player-controls {
   display: flex;
   flex-direction: column;
   align-items: center;
-  flex: 1;
+  flex: 2;
+  max-width: 600px;
 }
 
 .control-buttons {
@@ -303,12 +314,22 @@ code {
   transform: scale(1.1);
 }
 
+.progress-bar::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #1DB954;
+  cursor: pointer;
+  border: none;
+}
+
 .volume-controls {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex: 1;
   justify-content: flex-end;
+  max-width: 150px;
 }
 
 .volume-slider {
@@ -343,5 +364,50 @@ code {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .header {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  
+  .search-input {
+    width: 100%;
+  }
+  
+  .main-layout {
+    flex-direction: column;
+  }
+  
+  .sidebar {
+    width: 100%;
+    padding: 0.5rem;
+  }
+  
+  .nav-button {
+    padding: 0.5rem;
+    font-size: 0.875rem;
+  }
+  
+  .player-content {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  
+  .player-track-info {
+    max-width: 100%;
+    justify-content: center;
+  }
+  
+  .player-controls {
+    max-width: 100%;
+  }
+  
+  .volume-controls {
+    max-width: 100%;
+    justify-content: center;
   }
 }
