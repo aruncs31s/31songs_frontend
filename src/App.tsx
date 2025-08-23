@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Play, Pause, SkipBack, SkipForward, Volume2, Search, Music, Users, Disc, RefreshCw } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, Search, Music, Users, Disc, RefreshCw, Clock } from 'lucide-react';
 import './App.css';
+import { useLastPlayed } from './hooks/useLastPlayed';
 
 interface Track {
   id: string;
@@ -18,7 +19,7 @@ interface Track {
   albumArtKey: string | null;
 }
 
-const API_BASE = 'http://192.168.31.17:5000/api';
+const API_BASE = process.env.REACT_APP_API_BASE || 'http://localhost:5000/api';
 
 // Album Art Component
 const AlbumArt: React.FC<{ 
@@ -72,8 +73,62 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(false);
   const [currentView, setCurrentView] = useState<'tracks' | 'artists' | 'albums'>('tracks');
+  const [showLastPlayedNotification, setShowLastPlayedNotification] = useState(false);
   
   const audioRef = useRef<HTMLAudioElement>(null);
+
+  // Initialize last played functionality
+  const { sessionId, clearSession, saveCurrentState, isRestored } = useLastPlayed({
+    currentTrack,
+    isPlaying,
+    currentTime,
+    volume,
+    onRestoreTrack: async (trackId: string, savedTime: number, savedVolume: number) => {
+      try {
+        // Find the track in our current tracks list
+        let trackToRestore = tracks.find(t => t.id === trackId);
+        
+        // If not found in current tracks, fetch it from the API
+        if (!trackToRestore) {
+          try {
+            const response = await axios.get(`${API_BASE}/tracks/${trackId}`);
+            trackToRestore = response.data;
+          } catch (error) {
+            console.error('Error fetching track for restoration:', error);
+            return;
+          }
+        }
+        
+        if (trackToRestore) {
+          setCurrentTrack(trackToRestore);
+          setVolume(savedVolume);
+          setShowLastPlayedNotification(true);
+          
+          // Set up audio with restored state
+          if (audioRef.current) {
+            audioRef.current.src = `${API_BASE}/stream/${trackToRestore.id}`;
+            audioRef.current.volume = savedVolume;
+            
+            // Wait for metadata to load before setting time
+            const handleLoadedMetadata = () => {
+              if (audioRef.current) {
+                audioRef.current.currentTime = savedTime;
+                audioRef.current.removeEventListener('loadedmetadata', handleLoadedMetadata);
+              }
+            };
+            
+            audioRef.current.addEventListener('loadedmetadata', handleLoadedMetadata);
+            audioRef.current.load();
+          }
+          
+          // Hide notification after 5 seconds
+          setTimeout(() => setShowLastPlayedNotification(false), 5000);
+        }
+      } catch (error) {
+        console.error('Error restoring track:', error);
+      }
+    },
+  });
 
   const fetchTracks = async () => {
     setLoading(true);
@@ -157,7 +212,7 @@ function App() {
 
   useEffect(() => {
     fetchTracks();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -175,11 +230,11 @@ function App() {
       audio.removeEventListener('loadedmetadata', updateDuration);
       audio.removeEventListener('ended', handleNext);
     };
-  }, [currentTrack, tracks]);
+  }, [currentTrack, tracks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     fetchTracks();
-  }, [searchTerm]);
+  }, [searchTerm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="app-container">
@@ -241,10 +296,117 @@ function App() {
               Albums
             </button>
           </nav>
+          
+          {/* Session Info */}
+          <div style={{ 
+            marginTop: 'auto', 
+            padding: '1rem', 
+            borderTop: '1px solid #374151',
+            fontSize: '0.75rem',
+            color: '#9ca3af'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+              <Clock size={14} />
+              <span>Session Active</span>
+              {isRestored && (
+                <span style={{ 
+                  background: '#1DB954', 
+                  color: 'white', 
+                  fontSize: '0.625rem', 
+                  padding: '0.125rem 0.375rem', 
+                  borderRadius: '0.75rem' 
+                }}>
+                  Restored
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: '0.625rem', color: '#6b7280', marginBottom: '0.5rem' }}>
+              ID: {sessionId ? sessionId.substring(0, 12) + '...' : 'Loading...'}
+            </div>
+            <div style={{ display: 'flex', gap: '0.25rem', flexDirection: 'column' }}>
+              <button
+                onClick={saveCurrentState}
+                disabled={!currentTrack}
+                style={{
+                  padding: '0.25rem 0.5rem',
+                  fontSize: '0.625rem',
+                  background: currentTrack ? '#1DB954' : 'transparent',
+                  border: `1px solid ${currentTrack ? '#1DB954' : '#374151'}`,
+                  borderRadius: '0.25rem',
+                  color: currentTrack ? 'white' : '#9ca3af',
+                  cursor: currentTrack ? 'pointer' : 'not-allowed',
+                }}
+                onMouseOver={(e) => {
+                  if (currentTrack) {
+                    e.currentTarget.style.backgroundColor = '#1ed760';
+                    e.currentTarget.style.borderColor = '#1ed760';
+                  }
+                }}
+                onMouseOut={(e) => {
+                  if (currentTrack) {
+                    e.currentTarget.style.backgroundColor = '#1DB954';
+                    e.currentTarget.style.borderColor = '#1DB954';
+                  }
+                }}
+              >
+                Save Now
+              </button>
+              <button
+                onClick={clearSession}
+                style={{
+                  padding: '0.25rem 0.5rem',
+                  fontSize: '0.625rem',
+                  background: 'transparent',
+                  border: '1px solid #374151',
+                  borderRadius: '0.25rem',
+                  color: '#9ca3af',
+                  cursor: 'pointer',
+                }}
+                onMouseOver={(e) => e.currentTarget.style.borderColor = '#6b7280'}
+                onMouseOut={(e) => e.currentTarget.style.borderColor = '#374151'}
+              >
+                Clear Session
+              </button>
+            </div>
+          </div>
         </aside>
 
         {/* Main Content */}
         <main className="main-content">
+          {/* Last Played Notification */}
+          {showLastPlayedNotification && (
+            <div style={{
+              background: 'linear-gradient(135deg, #1DB954, #1ed760)',
+              color: 'white',
+              padding: '0.75rem 1rem',
+              borderRadius: '0.5rem',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              animation: 'slideIn 0.3s ease-out',
+            }}>
+              <Clock size={16} />
+              <span style={{ fontSize: '0.875rem' }}>
+                Restored your last played session
+              </span>
+              <button
+                onClick={() => setShowLastPlayedNotification(false)}
+                style={{
+                  marginLeft: 'auto',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'white',
+                  cursor: 'pointer',
+                  padding: '0.25rem',
+                  borderRadius: '0.25rem',
+                }}
+              >
+                ×
+              </button>
+            </div>
+          )}
+          
           {loading ? (
             <div className="loading-container">
               <div style={{ textAlign: 'center' }}>
