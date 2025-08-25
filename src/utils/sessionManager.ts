@@ -1,20 +1,7 @@
 // Session management utilities for persistent playback sessions
 // Integrates with 31Songs Go backend API
 
-export interface PlaybackSession {
-  sessionId: string;
-  currentTrack: {
-    id: string;
-    title: string;
-    artist: string;
-    album: string;
-    duration: number;
-  } | null;
-  currentTime: number;
-  volume: number;
-  isPlaying: boolean;
-  lastUpdated: string;
-}
+import axios from 'axios';
 
 export interface LastPlayedSnapshot {
   trackId: string;
@@ -22,307 +9,193 @@ export interface LastPlayedSnapshot {
   isPlaying: boolean;
   volume: number;
   deviceId?: string;
-  updatedAt: string;
+  updatedAt?: string;
 }
 
 export interface SessionInfo {
   id: string;
-  createdAt: string;
-  lastActive: string;
-  lastPlayed?: LastPlayedSnapshot;
+  deviceId?: string;
+  createdAt?: string;
+  lastActiveAt?: string;
+}
+
+export interface PlaybackState {
+  currentTrack: {
+    id: string;
+    title: string;
+    artist: string;
+    album: string;
+    duration: number;
+  };
+  currentTime: number;
+  volume: number;
+  isPlaying: boolean;
+  lastUpdated?: string;
 }
 
 export class SessionManager {
-  private static readonly SESSION_STORAGE_KEY = 'music_player_session';
   private static readonly API_BASE = process.env.REACT_APP_API_BASE || 'http://localhost:5000/api';
-  private static currentSessionId: string | null = null;
+  private static readonly SESSION_STORAGE_KEY = 'playback_session';
 
-  // Create a new session with the backend
-  static async createSession(): Promise<string> {
-    try {
-      const response = await fetch(`${this.API_BASE}/sessions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (response.ok) {
-        const sessionData = await response.json();
-        const sessionId = sessionData.id || sessionData.sessionId;
-        localStorage.setItem('music_player_session_id', sessionId);
-        this.currentSessionId = sessionId;
-        console.log('Created new session:', sessionId);
-        return sessionId;
-      } else {
-        throw new Error(`Failed to create session: ${response.status}`);
-      }
-    } catch (error) {
-      console.error('Error creating session:', error);
-      // Fallback to local session ID
-      return this.generateLocalSessionId();
-    }
-  }
-
-  // Generate a local session ID as fallback
-  static generateLocalSessionId(): string {
-    const sessionId = `local_session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    localStorage.setItem('music_player_session_id', sessionId);
-    this.currentSessionId = sessionId;
-    return sessionId;
-  }
-
-  // Get existing session ID or create a new one
+  // Create or get session ID
   static async getSessionId(): Promise<string> {
-    if (this.currentSessionId) {
-      return this.currentSessionId;
-    }
-
-    let sessionId = localStorage.getItem('music_player_session_id');
+    let sessionId = sessionStorage.getItem('session_id') || localStorage.getItem('session_id');
     
     if (!sessionId) {
-      return await this.createSession();
-    }
-
-    // Try to touch the existing session to verify it's still valid
-    try {
-      await this.touchSession(sessionId);
-      this.currentSessionId = sessionId;
-      return sessionId;
-    } catch (error) {
-      console.log('Session invalid, creating new one:', error);
-      return await this.createSession();
-    }
-  }
-
-  // Touch session to update last active time
-  static async touchSession(sessionId: string): Promise<void> {
-    try {
-      const response = await fetch(`${this.API_BASE}/sessions/${sessionId}/touch`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (!response.ok) {
-        throw new Error(`Failed to touch session: ${response.status}`);
+      try {
+        const response = await axios.post(`${this.API_BASE}/sessions`);
+        if (response.data && !response.data.error && response.data.data.id) {
+          sessionId = response.data.data.id;
+          if (sessionId) {
+            sessionStorage.setItem('session_id', sessionId);
+            localStorage.setItem('session_id', sessionId);
+            console.log('[SessionManager] Created new session:', sessionId);
+          }
+        }
+      } catch (error) {
+        console.error('[SessionManager] Error creating session:', error);
+        // Generate a fallback local session ID
+        sessionId = `local-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        sessionStorage.setItem('session_id', sessionId);
+        localStorage.setItem('session_id', sessionId);
       }
-    } catch (error) {
-      console.error('Error touching session:', error);
-      // Don't throw here, let the session continue to work locally
     }
-  }
-
-  // Save current playback state to localStorage (for offline access)
-  static savePlaybackState(state: Omit<PlaybackSession, 'sessionId' | 'lastUpdated'>): void {
-    const session: PlaybackSession = {
-      ...state,
-      sessionId: this.currentSessionId || 'unknown',
-      lastUpdated: new Date().toISOString(),
-    };
     
-    localStorage.setItem(this.SESSION_STORAGE_KEY, JSON.stringify(session));
+    return sessionId || 'fallback-session';
   }
 
-  // Load playback state from localStorage
-  static loadPlaybackState(): PlaybackSession | null {
-    try {
-      const stored = localStorage.getItem(this.SESSION_STORAGE_KEY);
-      if (!stored) return null;
-      
-      const session: PlaybackSession = JSON.parse(stored);
-      
-      // Check if session is not too old (24 hours)
-      const lastUpdated = new Date(session.lastUpdated);
-      const now = new Date();
-      const hoursSinceUpdate = (now.getTime() - lastUpdated.getTime()) / (1000 * 60 * 60);
-      
-      if (hoursSinceUpdate > 24) {
-        this.clearPlaybackState();
-        return null;
-      }
-      
-      return session;
-    } catch (error) {
-      console.error('Error loading playback state:', error);
-      return null;
-    }
+  // Get session info
+  static async getSessionInfo(): Promise<SessionInfo> {
+    const sessionId = await this.getSessionId();
+    return {
+      id: sessionId,
+      deviceId: 'frontend-player',
+      createdAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString()
+    };
   }
 
-  // Clear stored playback state
-  static clearPlaybackState(): void {
-    localStorage.removeItem(this.SESSION_STORAGE_KEY);
-    localStorage.removeItem('music_player_session_id');
-    this.currentSessionId = null;
-  }
-
-  // Send playback update to the backend with auto-save last played
+  // Update playback state (for demos)
   static async updatePlaybackState(
     isPlaying: boolean,
     currentTime: number,
     volume: number,
-    currentTrack: { id: string } | null
+    track: { id: string }
   ): Promise<void> {
-    try {
-      const sessionId = await this.getSessionId();
-      
-      const payload = {
-        isPlaying,
-        currentTime: Math.round(currentTime * 100) / 100,
-        volume: Math.round(volume * 100) / 100,
-        currentTrack: currentTrack ? { id: currentTrack.id } : null,
-      };
-
-      // Use the backend's auto-save feature with X-Session-ID header
-      const response = await fetch(`${this.API_BASE}/devices/playback`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-ID': sessionId,
-        },
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to update playback: ${response.status}`);
-      }
-      
-      // Also save to localStorage for offline access
-      this.savePlaybackState({
-        currentTrack: currentTrack ? {
-          id: currentTrack.id,
-          title: '',
-          artist: '',
-          album: '',
-          duration: 0,
-        } : null,
-        currentTime,
-        volume,
-        isPlaying,
-      });
-    } catch (error) {
-      console.error('Error updating playback state:', error);
-      // Still save locally even if API call fails
-      this.savePlaybackState({
-        currentTrack: currentTrack ? {
-          id: currentTrack.id,
-          title: '',
-          artist: '',
-          album: '',
-          duration: 0,
-        } : null,
-        currentTime,
-        volume,
-        isPlaying,
-      });
-    }
+    await this.setLastPlayedSnapshot(track.id, currentTime, isPlaying, volume);
   }
 
-  // Get last played session data from backend API
+  // Get last played from backend
   static async getLastPlayedFromAPI(): Promise<LastPlayedSnapshot | null> {
     try {
       const sessionId = await this.getSessionId();
+      const response = await axios.get(`${this.API_BASE}/sessions/${sessionId}/last-played`);
       
-      const response = await fetch(`${this.API_BASE}/sessions/${sessionId}/last-played`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (response.ok) {
-        return await response.json();
+      if (response.data && !response.data.error && response.data.data) {
+        console.log('[SessionManager] Retrieved last played from backend:', response.data.data);
+        return response.data.data;
       }
-      
-      return null;
     } catch (error) {
-      console.error('Error fetching last played from API:', error);
-      return null;
+      console.error('[SessionManager] Error getting last played from API:', error);
     }
+    
+    return null;
   }
 
-  // Set last played snapshot directly (for manual saves)
+  // Set last played snapshot to backend
   static async setLastPlayedSnapshot(
-    trackId: string,
-    position: number,
-    isPlaying: boolean,
-    volume: number,
-    deviceId?: string
+    trackId: string, 
+    position: number, 
+    isPlaying: boolean, 
+    volume: number
   ): Promise<void> {
     try {
       const sessionId = await this.getSessionId();
-      
-      const snapshot: Omit<LastPlayedSnapshot, 'updatedAt'> = {
+      const snapshot: LastPlayedSnapshot = {
         trackId,
         position,
         isPlaying,
         volume,
-        deviceId,
+        deviceId: 'frontend-player'
       };
-
-      const response = await fetch(`${this.API_BASE}/sessions/${sessionId}/last-played`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(snapshot),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to set last played: ${response.status}`);
+      
+      const response = await axios.put(
+        `${this.API_BASE}/sessions/${sessionId}/last-played`,
+        snapshot
+      );
+      
+      if (response.data && !response.data.error) {
+        console.log('[SessionManager] Last played snapshot saved to backend');
       }
     } catch (error) {
-      console.error('Error setting last played snapshot:', error);
+      console.error('[SessionManager] Error saving last played to backend:', error);
     }
   }
 
-  // Get session info from backend
-  static async getSessionInfo(): Promise<SessionInfo | null> {
-    try {
-      const sessionId = await this.getSessionId();
-      
-      const response = await fetch(`${this.API_BASE}/sessions/${sessionId}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (response.ok) {
-        return await response.json();
-      }
-      
-      return null;
-    } catch (error) {
-      console.error('Error fetching session info:', error);
-      return null;
-    }
-  }
-
-  // Create a throttled version of updatePlaybackState to prevent too many API calls
-  static createThrottledUpdate(delay: number = 2000) {
+  // Create throttled update function
+  static createThrottledUpdate(intervalMs: number) {
+    let lastUpdate = 0;
     let timeoutId: NodeJS.Timeout | null = null;
-    let lastUpdateTime = 0;
-    
-    return (
-      isPlaying: boolean,
-      currentTime: number,
-      volume: number,
-      currentTrack: { id: string } | null
-    ) => {
+
+    return (isPlaying: boolean, currentTime: number, volume: number, track: { id: string }) => {
       const now = Date.now();
       
-      // If we're playing and it's been less than the delay since last update, throttle
-      if (isPlaying && timeoutId && (now - lastUpdateTime) < delay) {
+      // Clear any pending timeout
+      if (timeoutId) {
         clearTimeout(timeoutId);
+        timeoutId = null;
       }
       
-      timeoutId = setTimeout(() => {
-        this.updatePlaybackState(isPlaying, currentTime, volume, currentTrack);
-        lastUpdateTime = Date.now();
-        timeoutId = null;
-      }, isPlaying ? delay : 0); // Immediate update for pause/stop
+      // If enough time has passed, update immediately
+      if (now - lastUpdate >= intervalMs) {
+        this.setLastPlayedSnapshot(track.id, currentTime, isPlaying, volume);
+        lastUpdate = now;
+      } else {
+        // Otherwise, schedule an update
+        const remainingTime = intervalMs - (now - lastUpdate);
+        timeoutId = setTimeout(() => {
+          this.setLastPlayedSnapshot(track.id, currentTime, isPlaying, volume);
+          lastUpdate = Date.now();
+          timeoutId = null;
+        }, remainingTime);
+      }
     };
+  }
+
+  // Save playback state locally (fallback)
+  static savePlaybackState(state: PlaybackState): void {
+    try {
+      const stateWithTimestamp = {
+        ...state,
+        lastUpdated: new Date().toISOString()
+      };
+      localStorage.setItem(this.SESSION_STORAGE_KEY, JSON.stringify(stateWithTimestamp));
+      console.log('[SessionManager] Playback state saved locally');
+    } catch (error) {
+      console.error('[SessionManager] Error saving playback state locally:', error);
+    }
+  }
+
+  // Load playback state locally (fallback)
+  static loadPlaybackState(): PlaybackState | null {
+    try {
+      const stored = localStorage.getItem(this.SESSION_STORAGE_KEY);
+      if (stored) {
+        const state = JSON.parse(stored);
+        console.log('[SessionManager] Loaded playback state from local storage');
+        return state;
+      }
+    } catch (error) {
+      console.error('[SessionManager] Error loading playback state locally:', error);
+    }
+    return null;
+  }
+
+  // Clear playback state
+  static clearPlaybackState(): void {
+    localStorage.removeItem(this.SESSION_STORAGE_KEY);
+    sessionStorage.removeItem('session_id');
+    localStorage.removeItem('session_id');
+    console.log('[SessionManager] Playback state cleared');
   }
 }

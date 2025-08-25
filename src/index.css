@@ -1,24 +1,63 @@
+/* Catppuccin Mocha Theme Variables */
+:root {
+  /* Base Colors */
+  --ctp-rosewater: #f4dbd6;
+  --ctp-flamingo: #f0c6c6;
+  --ctp-pink: #f5bde6;
+  --ctp-mauve: #c6a0f6;
+  --ctp-red: #ed8796;
+  --ctp-maroon: #ee99a0;
+  --ctp-peach: #f5a97f;
+  --ctp-yellow: #eed49f;
+  --ctp-green: #a6da95;
+  --ctp-teal: #8bd5ca;
+  --ctp-sky: #91d7e3;
+  --ctp-sapphire: #7dc4e4;
+  --ctp-blue: #8aadf4;
+  --ctp-lavender: #b7bdf8;
+
+  /* Text Colors */
+  --ctp-text: #cad3f5;
+  --ctp-subtext1: #b8c0e0;
+  --ctp-subtext0: #a5adcb;
+
+  /* Overlay Colors */
+  --ctp-overlay2: #939ab7;
+  --ctp-overlay1: #8087a2;
+  --ctp-overlay0: #6e738d;
+
+  /* Surface Colors */
+  --ctp-surface2: #5b6078;
+  --ctp-surface1: #494d64;
+  --ctp-surface0: #363a4f;
+
+  /* Base Colors */
+  --ctp-base: #24273a;
+  --ctp-mantle: #1e2030;
+  --ctp-crust: #181926;
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
+    "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #191414;
-  color: white;
+  background-color: var(--ctp-base);
+  color: var(--ctp-text);
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family:
+    source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
 }
 
 /* Basic styling for the music player */
 .app-container {
   min-height: 100vh;
-  background-color: #191414;
-  color: white;
+  background-color: var(--ctp-base);
+  color: var(--ctp-text);
   padding-bottom: 100px; /* Space for fixed player bar */
 }
 
@@ -38,9 +77,9 @@ code {
 }
 
 .header {
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--ctp-mantle);
   padding: 1rem;
-  border-bottom: 1px solid #1f2937;
+  border-bottom: 1px solid var(--ctp-surface0);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -49,7 +88,7 @@ code {
 .logo {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #1DB954;
+  color: var(--ctp-green);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -64,16 +103,16 @@ code {
   padding-right: 1rem;
   padding-top: 0.5rem;
   padding-bottom: 0.5rem;
-  background-color: #1f2937;
+  background-color: var(--ctp-surface0);
   border-radius: 9999px;
   border: none;
-  color: white;
+  color: var(--ctp-text);
   width: 20rem;
   outline: none;
 }
 
 .search-input::placeholder {
-  color: #9ca3af;
+  color: var(--ctp-subtext0);
 }
 
 .search-icon {
@@ -81,13 +120,13 @@ code {
   left: 0.75rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #9ca3af;
+  color: var(--ctp-subtext0);
   pointer-events: none;
 }
 
 .refresh-btn {
-  background-color: #1DB954;
-  color: black;
+  background-color: var(--ctp-green);
+  color: var(--ctp-base);
   padding: 0.5rem 1rem;
   border-radius: 9999px;
   border: none;
@@ -107,11 +146,12 @@ code {
 
 .main-layout {
   display: flex;
+  /* height: 10%; */
 }
 
 .sidebar {
   width: 16rem;
-  background-color: black;
+  background-color: var(--ctp-mantle);
   padding: 1rem;
 }
 
@@ -125,18 +165,18 @@ code {
   gap: 0.75rem;
   border: none;
   background: none;
-  color: white;
+  color: var(--ctp-text);
   cursor: pointer;
   margin-bottom: 0.5rem;
 }
 
 .nav-button.active {
-  background-color: #1DB954;
-  color: black;
+  background-color: var(--ctp-green);
+  color: var(--ctp-base);
 }
 
 .nav-button:hover:not(.active) {
-  background-color: #1f2937;
+  background-color: var(--ctp-surface0);
 }
 
 .main-content {
@@ -173,13 +213,13 @@ code {
 
 .track-item:hover,
 .track-item.active {
-  background-color: #1f2937;
+  background-color: var(--ctp-surface0);
 }
 
 .track-icon {
   width: 3rem;
   height: 3rem;
-  background-color: #374151;
+  background-color: var(--ctp-surface1);
   border-radius: 0.5rem;
   display: flex;
   align-items: center;
@@ -194,6 +234,7 @@ code {
 
 .track-title {
   font-weight: 500;
+  color: var(--ctp-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -201,7 +242,7 @@ code {
 }
 
 .track-artist {
-  color: #9ca3af;
+  color: var(--ctp-subtext0);
   font-size: 0.875rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -212,13 +253,13 @@ code {
 .track-meta {
   text-align: right;
   font-size: 0.875rem;
-  color: #9ca3af;
+  color: var(--ctp-subtext0);
   margin-right: 1rem;
 }
 
 .player-bar {
-  background-color: black;
-  border-top: 1px solid #1f2937;
+  background-color: var(--ctp-mantle);
+  border-top: 1px solid var(--ctp-surface0);
   padding: 1rem;
   position: fixed;
   bottom: 0;
@@ -244,7 +285,6 @@ code {
   max-width: 300px;
 }
 
-
 .player-controls {
   display: flex;
   flex-direction: column;
@@ -263,17 +303,17 @@ code {
 .control-btn {
   background: none;
   border: none;
-  color: white;
+  color: var(--ctp-text);
   cursor: pointer;
 }
 
 .control-btn:hover {
-  color: #1DB954;
+  color: var(--ctp-green);
 }
 
 .play-btn {
-  background-color: white;
-  color: black;
+  background-color: var(--ctp-text);
+  color: var(--ctp-base);
   border-radius: 50%;
   width: 2.5rem;
   height: 2.5rem;
@@ -299,7 +339,7 @@ code {
 
 .time-display {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--ctp-subtext0);
   width: 3rem;
   text-align: right;
 }
@@ -307,7 +347,7 @@ code {
 .progress-bar {
   flex: 1;
   height: 0.25rem;
-  background: #4b5563;
+  background: var(--ctp-surface2);
   border-radius: 15px;
   appearance: none;
   outline: none;
@@ -319,13 +359,13 @@ code {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #1DB954;
+  background: var(--ctp-green);
   cursor: pointer;
   border: none;
 }
 
 .progress-bar::-webkit-slider-thumb:hover {
-  background: #1ed760;
+  background: var(--ctp-teal);
   transform: scale(1.1);
 }
 
@@ -333,7 +373,7 @@ code {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #1DB954;
+  background: var(--ctp-green);
   cursor: pointer;
   border: none;
 }
@@ -350,7 +390,7 @@ code {
 .volume-slider {
   width: 6rem;
   height: 0.25rem;
-  background: #4b5563;
+  background: var(--ctp-surface2);
   border-radius: 15px;
   appearance: none;
   outline: none;
@@ -362,13 +402,13 @@ code {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #1DB954;
+  background: var(--ctp-green);
   cursor: pointer;
   border: none;
 }
 
 .volume-slider::-webkit-slider-thumb:hover {
-  background: #1ed760;
+  background: var(--ctp-teal);
   transform: scale(1.1);
 }
 
@@ -388,39 +428,39 @@ code {
     flex-direction: column;
     gap: 1rem;
   }
-  
+
   .search-input {
     width: 100%;
   }
-  
+
   .main-layout {
     flex-direction: column;
   }
-  
+
   .sidebar {
     width: 100%;
     padding: 0.5rem;
   }
-  
+
   .nav-button {
     padding: 0.5rem;
     font-size: 0.875rem;
   }
-  
+
   .player-content {
     flex-direction: column;
     gap: 0.5rem;
   }
-  
+
   .player-track-info {
     max-width: 100%;
     justify-content: center;
   }
-  
+
   .player-controls {
     max-width: 100%;
   }
-  
+
   .volume-controls {
     max-width: 100%;
     justify-content: center;

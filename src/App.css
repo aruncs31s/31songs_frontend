@@ -1,6 +1,6 @@
 /* Custom slider styles */
 .slider {
-  background: #535353;
+  background: #585b70;
   outline: none;
   border-radius: 15px;
   height: 4px;
@@ -11,13 +11,13 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #1DB954;
+  background: #a6e3a1;
   cursor: pointer;
   border: none;
 }
 
 .slider::-webkit-slider-thumb:hover {
-  background: #1ed760;
+  background: #94e2d5;
   transform: scale(1.1);
 }
 
@@ -25,7 +25,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #1DB954;
+  background: #a6e3a1;
   cursor: pointer;
   border: none;
 }
@@ -48,14 +48,82 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #191414;
+  background: var(--ctp-base);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #535353;
+  background: var(--ctp-surface2);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #B3B3B3;
+  background: var(--ctp-overlay0);
+}
+
+/* Enhanced styles for StatsView */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--ctp-surface0);
+  border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--ctp-overlay1);
+  border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--ctp-overlay2);
+}
+
+/* Smooth animations for stats cards */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.5s ease-out forwards;
+}
+
+/* Gradient text animations */
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradientShift 3s ease infinite;
+}
+
+/* Pulse animation for playing tracks */
+@keyframes pulse-green {
+  0% { box-shadow: 0 0 0 0 rgba(166, 227, 161, 0.4); }
+  70% { box-shadow: 0 0 0 10px rgba(166, 227, 161, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(166, 227, 161, 0); }
+}
+
+.animate-pulse-green {
+  animation: pulse-green 2s infinite;
+}
+
+/* Hover effects for interactive elements */
+.interactive-hover {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.interactive-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(30, 30, 46, 0.4);
 }
