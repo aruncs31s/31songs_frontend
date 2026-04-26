@@ -1,31 +1,30 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Plus, Trash2, Music } from 'lucide-react';
+import { ArrowLeft, Play, Plus, Trash2, Music, Shuffle } from 'lucide-react';
 import { usePlayerStore } from '../store/playerStore';
 import api from '../services/api';
 import TrackList from './TrackList';
 
 export default function PlaylistView({ playlistId, onBack }) {
   const [playlist, setPlaylist] = useState(null);
-  const [tracks, setTracks] = useState([]);
+  const [tracks, setTracks]     = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showAddTrack, setShowAddTrack] = useState(false);
   const [availableTracks, setAvailableTracks] = useState([]);
-  const { playTrack, setQueue } = usePlayerStore();
+  const { playTrack, setQueue, setShuffle } = usePlayerStore();
 
-  useEffect(() => {
-    fetchPlaylist();
-  }, [playlistId]);
+  useEffect(() => { fetchPlaylist(); }, [playlistId]); // eslint-disable-line
 
   const fetchPlaylist = async () => {
     setIsLoading(true);
     try {
-      const playlistRes = await api.getPlaylist(playlistId);
+      const [playlistRes, tracksRes] = await Promise.all([
+        api.getPlaylist(playlistId),
+        api.getPlaylistTracks(playlistId),
+      ]);
       setPlaylist(playlistRes.data);
-
-      const tracksRes = await api.getPlaylistTracks(playlistId);
       setTracks(tracksRes.data || []);
-    } catch (error) {
-      console.error('Error fetching playlist:', error);
+    } catch (err) {
+      console.error('Error fetching playlist:', err);
     } finally {
       setIsLoading(false);
     }
@@ -34,145 +33,236 @@ export default function PlaylistView({ playlistId, onBack }) {
   const fetchAvailableTracks = async () => {
     try {
       const res = await api.getTracks({ limit: 1000 });
-      const allTracks = res.data || [];
-      const playlistTrackIds = new Set(tracks.map((t) => t.id));
-      const filtered = allTracks.filter((t) => !playlistTrackIds.has(t.id));
-      setAvailableTracks(filtered);
-    } catch (error) {
-      console.error('Error fetching available tracks:', error);
-    }
+      const ids = new Set(tracks.map(t => t.id));
+      setAvailableTracks((res.data || []).filter(t => !ids.has(t.id)));
+    } catch (err) { console.error(err); }
   };
 
   const handleAddTrack = async (track) => {
     try {
       await api.addTrackToPlaylist(playlistId, track.id);
-      setTracks([...tracks, track]);
-      setAvailableTracks(availableTracks.filter((t) => t.id !== track.id));
-    } catch (error) {
-      console.error('Error adding track to playlist:', error);
-    }
+      setTracks(prev => [...prev, track]);
+      setAvailableTracks(prev => prev.filter(t => t.id !== track.id));
+    } catch (err) { console.error(err); }
   };
 
   const handleRemoveTrack = async (trackId) => {
     try {
       await api.removeTrackFromPlaylist(playlistId, trackId);
-      setTracks(tracks.filter((t) => t.id !== trackId));
-    } catch (error) {
-      console.error('Error removing track from playlist:', error);
-    }
+      setTracks(prev => prev.filter(t => t.id !== trackId));
+    } catch (err) { console.error(err); }
   };
 
-  const handlePlayPlaylist = () => {
-    if (tracks.length > 0) {
-      setQueue(tracks);
-      playTrack(tracks[0], tracks);
-    }
+  const handlePlay = () => {
+    if (tracks.length > 0) { setQueue(tracks); playTrack(tracks[0], tracks); }
+  };
+
+  const handleShuffle = () => {
+    if (tracks.length > 0) { setShuffle(true); setQueue(tracks); playTrack(tracks[Math.floor(Math.random() * tracks.length)], tracks); }
   };
 
   const handleDeletePlaylist = async () => {
     if (window.confirm(`Delete playlist "${playlist?.name}"?`)) {
-      try {
-        await api.deletePlaylist(playlistId);
-        onBack();
-      } catch (error) {
-        console.error('Error deleting playlist:', error);
-      }
+      try { await api.deletePlaylist(playlistId); onBack(); }
+      catch (err) { console.error(err); }
     }
   };
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <p className="text-gray-400">Loading playlist...</p>
+      <div className="sp-main-scroll" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+        <div style={{ color: '#b3b3b3' }}>Loading…</div>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col pb-20 md:pb-32">
+    <div className="sp-main-scroll">
       {/* Header */}
-      <div className="p-4 md:p-6 bg-gradient-to-b from-primary/20 to-secondary border-b border-tertiary">
+      <div className="sp-playlist-header">
+        <div className="sp-playlist-cover">
+          <Music size={64} style={{ color: '#fff', opacity: 0.5 }} />
+        </div>
+        <div className="sp-playlist-meta">
+          <p className="sp-playlist-type">Playlist</p>
+          <h1 className="sp-playlist-name">{playlist?.name || 'Untitled'}</h1>
+          <p className="sp-playlist-count">{tracks.length} songs</p>
+        </div>
+      </div>
+
+      {/* Toolbar */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '24px 24px 8px', flexWrap: 'wrap' }}>
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-gray-400 hover:text-white transition mb-4"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6,
+            background: 'none', border: 'none', color: '#b3b3b3',
+            fontSize: 14, cursor: 'pointer', marginRight: 'auto',
+            padding: '6px 0', transition: 'color 0.15s',
+          }}
+          onMouseEnter={e => e.currentTarget.style.color = '#fff'}
+          onMouseLeave={e => e.currentTarget.style.color = '#b3b3b3'}
         >
-          <ArrowLeft size={20} />
-          Back
+          <ArrowLeft size={18} /> Back
         </button>
 
-        <div className="flex items-end gap-3 md:gap-4">
-          <div className="w-20 md:w-32 h-20 md:h-32 bg-gradient-to-br from-primary to-green-700 rounded-lg flex items-center justify-center">
-            <Music size={32} className="md:size-[64px] text-white opacity-50" />
-          </div>
+        {/* Play */}
+        <button
+          onClick={handlePlay}
+          disabled={tracks.length === 0}
+          style={{
+            width: 56, height: 56, borderRadius: '50%',
+            background: '#1DB954', border: 'none',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            cursor: tracks.length === 0 ? 'not-allowed' : 'pointer',
+            transition: 'transform 0.15s, background 0.15s',
+            boxShadow: '0 8px 24px rgba(29,185,84,0.3)',
+          }}
+          onMouseEnter={e => { if (tracks.length > 0) e.currentTarget.style.transform = 'scale(1.06)'; }}
+          onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+        >
+          <Play size={24} fill="#000" color="#000" />
+        </button>
 
-          <div className="flex-1">
-            <p className="text-xs md:text-sm text-gray-400">PLAYLIST</p>
-            <h1 className="text-2xl md:text-4xl font-bold mb-2">{playlist?.name}</h1>
-            <p className="text-gray-400">{tracks.length} songs</p>
-          </div>
-        </div>
+        {/* Shuffle */}
+        <button
+          onClick={handleShuffle}
+          disabled={tracks.length === 0}
+          style={{
+            background: 'none', border: 'none', color: '#b3b3b3',
+            cursor: 'pointer', padding: 8, borderRadius: '50%',
+            transition: 'color 0.15s',
+          }}
+          onMouseEnter={e => e.currentTarget.style.color = '#fff'}
+          onMouseLeave={e => e.currentTarget.style.color = '#b3b3b3'}
+          title="Shuffle play"
+        >
+          <Shuffle size={24} />
+        </button>
 
-        {/* Actions */}
-        <div className="flex gap-2 mt-4 md:mt-6 flex-wrap">
-          <button
-            onClick={handlePlayPlaylist}
-            className="px-4 md:px-6 py-2 bg-primary text-black font-semibold rounded-full hover:bg-green-500 transition"
-            disabled={tracks.length === 0}
-          >
-            Play
-          </button>
-          <button
-            onClick={() => {
-              setShowAddTrack(true);
-              fetchAvailableTracks();
-            }}
-            className="px-4 md:px-6 py-2 border border-gray-600 text-white rounded-full hover:border-white transition flex items-center gap-2"
-          >
-            <Plus size={18} />
-            <span className="hidden md:inline">Add Songs</span>
-          </button>
-          <button
-            onClick={handleDeletePlaylist}
-            className="px-4 md:px-6 py-2 border border-red-600 text-red-600 rounded-full hover:bg-red-600 hover:text-white transition flex items-center gap-2"
-          >
-            <Trash2 size={18} />
-            <span className="hidden md:inline">Delete</span>
-          </button>
-        </div>
+        {/* Add songs */}
+        <button
+          onClick={() => { setShowAddTrack(true); fetchAvailableTracks(); }}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6,
+            background: 'none', border: '1px solid rgba(255,255,255,0.3)',
+            color: '#fff', borderRadius: 99,
+            padding: '8px 16px', fontSize: 14, fontWeight: 600,
+            cursor: 'pointer', transition: 'border-color 0.15s',
+          }}
+          onMouseEnter={e => e.currentTarget.style.borderColor = '#fff'}
+          onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.3)'}
+        >
+          <Plus size={16} /> Add Songs
+        </button>
+
+        {/* Delete */}
+        <button
+          onClick={handleDeletePlaylist}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6,
+            background: 'none', border: '1px solid rgba(255,76,76,0.4)',
+            color: '#ff4c4c', borderRadius: 99,
+            padding: '8px 16px', fontSize: 14, fontWeight: 600,
+            cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
+          }}
+          onMouseEnter={e => { e.currentTarget.style.background = '#ff4c4c'; e.currentTarget.style.color = '#fff'; }}
+          onMouseLeave={e => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ff4c4c'; }}
+        >
+          <Trash2 size={16} />
+        </button>
+      </div>
+
+      {/* Track list */}
+      <div style={{ padding: '0 24px 24px' }}>
+        {tracks.length === 0 ? (
+          <div style={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center',
+            padding: 64, color: '#b3b3b3', gap: 12,
+          }}>
+            <Music size={48} style={{ opacity: 0.3 }} />
+            <p style={{ fontWeight: 700 }}>No songs yet</p>
+            <p style={{ fontSize: 14 }}>Add songs to get started</p>
+          </div>
+        ) : (
+          <TrackList tracks={tracks} showAlbum />
+        )}
       </div>
 
       {/* Add Track Modal */}
       {showAddTrack && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="bg-tertiary rounded-lg max-w-2xl w-full max-h-96 overflow-y-auto">
-            <div className="p-6 border-b border-gray-700 flex justify-between items-center sticky top-0 bg-tertiary">
-              <h2 className="text-xl font-bold">Add Songs to Playlist</h2>
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)',
+            zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+          }}
+          onClick={() => setShowAddTrack(false)}
+        >
+          <div
+            style={{
+              background: '#282828', borderRadius: 12,
+              width: '100%', maxWidth: 560,
+              maxHeight: '80vh', overflow: 'hidden',
+              display: 'flex', flexDirection: 'column',
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{
+              padding: '20px 24px', borderBottom: '1px solid rgba(255,255,255,0.08)',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            }}>
+              <h2 style={{ fontSize: 20, fontWeight: 800 }}>Add Songs</h2>
               <button
                 onClick={() => setShowAddTrack(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                ✕
-              </button>
+                style={{
+                  background: 'none', border: 'none', color: '#b3b3b3',
+                  cursor: 'pointer', fontSize: 20, padding: 4, borderRadius: '50%',
+                  transition: 'color 0.15s',
+                }}
+                onMouseEnter={e => e.target.style.color = '#fff'}
+                onMouseLeave={e => e.target.style.color = '#b3b3b3'}
+              >✕</button>
             </div>
-
-            <div className="p-4 space-y-1">
+            <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>
               {availableTracks.length === 0 ? (
-                <p className="text-gray-400 text-center py-8">No tracks available</p>
+                <p style={{ textAlign: 'center', color: '#b3b3b3', padding: 32 }}>No tracks available</p>
               ) : (
                 availableTracks.map((track) => (
                   <div
                     key={track.id}
-                    className="flex items-center justify-between p-3 hover:bg-gray-800 rounded transition group"
+                    style={{
+                      display: 'flex', alignItems: 'center',
+                      padding: '10px 12px', borderRadius: 6, gap: 12,
+                      transition: 'background 0.12s', cursor: 'default',
+                    }}
+                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.07)'}
+                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{track.title}</p>
-                      <p className="text-sm text-gray-400 truncate">
+                    <div style={{
+                      width: 40, height: 40, borderRadius: 4,
+                      background: 'linear-gradient(135deg,#282828,#404040)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      flexShrink: 0, fontSize: 16, color: '#535353',
+                    }}>♫</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ fontSize: 14, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {track.title}
+                      </p>
+                      <p style={{ fontSize: 12, color: '#b3b3b3', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {track.artist}
                       </p>
                     </div>
                     <button
                       onClick={() => handleAddTrack(track)}
-                      className="ml-4 px-4 py-1 bg-primary text-black text-sm font-medium rounded hover:bg-green-500 transition opacity-0 group-hover:opacity-100"
+                      style={{
+                        padding: '6px 16px', borderRadius: 99,
+                        background: '#1DB954', border: 'none',
+                        color: '#000', fontSize: 13, fontWeight: 700,
+                        cursor: 'pointer', flexShrink: 0,
+                        transition: 'background 0.15s',
+                      }}
+                      onMouseEnter={e => e.target.style.background = '#1ed760'}
+                      onMouseLeave={e => e.target.style.background = '#1DB954'}
                     >
                       Add
                     </button>
@@ -183,41 +273,6 @@ export default function PlaylistView({ playlistId, onBack }) {
           </div>
         </div>
       )}
-
-      {/* Tracks */}
-      <div className="flex-1 overflow-y-auto p-6">
-        {tracks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 text-gray-400">
-            <Music size={48} className="mb-2 opacity-50" />
-            <p>No songs in this playlist</p>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {tracks.map((track, index) => (
-              <div
-                key={track.id}
-                className="flex items-center gap-3 p-3 rounded hover:bg-tertiary transition group"
-              >
-                <span className="w-8 text-center text-gray-400 group-hover:hidden">
-                  {index + 1}
-                </span>
-                <div className="flex-1 min-w-0 cursor-pointer">
-                  <p className="font-medium truncate">{track.title}</p>
-                  <p className="text-sm text-gray-400 truncate">
-                    {track.artist}
-                  </p>
-                </div>
-                <button
-                  onClick={() => handleRemoveTrack(track.id)}
-                  className="text-gray-400 hover:text-red-500 transition opacity-0 group-hover:opacity-100"
-                >
-                  <Trash2 size={18} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 }

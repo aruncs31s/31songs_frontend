@@ -148,7 +148,8 @@ export function useDeviceSync() {
         isRemoteUpdateRef.current = true;
         switch (command) {
           case 'play':
-            setIsPlaying(true);
+            // Use forcePlay so audio starts even if isPlaying was already true
+            usePlayerStore.getState().forcePlay();
             break;
           case 'pause':
             setIsPlaying(false);
@@ -202,9 +203,32 @@ export function useDeviceSync() {
   }, [send]);
 
   // Transfer playback to another device
+  // Steps: (1) push our exact current state so the server is up-to-date,
+  //         (2) switch the active device,
+  //         (3) server will immediately relay the state to the new device.
   const transferPlayback = useCallback((targetDeviceId) => {
-    send('set_active_device', { deviceId: targetDeviceId });
-    setActiveDeviceId(targetDeviceId);
+    const s = usePlayerStore.getState();
+
+    // Immediately push a fresh snapshot so server has the latest position
+    // isPlaying is forced true so the receiving device auto-starts
+    send('playback_update', {
+      currentTrack: s.currentTrack,
+      isPlaying:    true,          // force-play on target
+      currentTime:  s.currentTime, // most up-to-date position
+      volume:       s.volume,
+      queue:        s.queue,
+      queueIndex:   s.queueIndex,
+      deviceId:     DEVICE_ID,
+      timestamp:    Date.now(),
+    });
+
+    // Small delay so the state snapshot arrives before the switch command
+    setTimeout(() => {
+      send('set_active_device', { deviceId: targetDeviceId });
+      setActiveDeviceId(targetDeviceId);
+      // Make sure our own store reflects playing=true
+      usePlayerStore.getState().setIsPlaying(true);
+    }, 80);
   }, [send, setActiveDeviceId]);
 
   // Send a command to another device

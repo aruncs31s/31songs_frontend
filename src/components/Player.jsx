@@ -2,12 +2,11 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import {
   Play, Pause, SkipBack, SkipForward,
   Volume2, VolumeX, Repeat, Shuffle, ListMusic,
-  Heart, Repeat1, Cast, Wifi, WifiOff, ChevronUp,
+  Heart, Repeat1, Cast, WifiOff, ChevronUp,
   Monitor, Smartphone, Tablet
 } from 'lucide-react';
 import { usePlayerStore } from '../store/playerStore';
 import { useDeviceSync, DEVICE_ID } from '../hooks/useDeviceSync';
-import NowPlayingScreen from './NowPlayingScreen';
 import DevicePicker from './DevicePicker';
 import api from '../services/api';
 
@@ -23,35 +22,102 @@ const DeviceTypeIcon = ({ type, size = 16 }) => {
 };
 
 export default function Player() {
-  const audioRef      = useRef(null);
-  const progressRef   = useRef(null);
-  const lastSyncRef   = useRef(0);
+  const audioRef    = useRef(null);
+  const progressRef = useRef(null);
+  const lastSyncRef = useRef(0);
+  const prevActiveRef = useRef(null);   // track previous activeDeviceId value
   const [dragging, setDragging] = useState(false);
 
   const {
     currentTrack, isPlaying, currentTime, duration, volume,
-    repeat, shuffle, queue, queueIndex,
+    repeat, shuffle, queue, queueIndex, forcePlayTick,
     setCurrentTime, setDuration, setIsPlaying,
     nextTrack, previousTrack, setVolume, setRepeat, setShuffle,
     showNowPlaying, setShowNowPlaying,
     showDevicePicker, setShowDevicePicker,
     devices, activeDeviceId, thisDeviceId, isConnected,
-    isActiveDevice,
+    isActiveDevice, registerSeek,
   } = usePlayerStore();
 
-  // Each Player mounts the sync hook — only mounted once at App level
   const { broadcastPlaybackState, transferPlayback, isRemoteUpdateRef } = useDeviceSync();
 
   // Create audio element once
   if (!audioRef.current) audioRef.current = new Audio();
 
+  // Register seek callback in store so NowPlayingScreen can call it
+  const seek = useCallback((ratio) => {
+    if (!duration) return;
+    const t = Math.max(0, Math.min(ratio, 1)) * duration;
+    audioRef.current.currentTime = t;
+    setCurrentTime(t);
+    broadcastPlaybackState({ currentTrack, isPlaying, currentTime: t, volume, queue, queueIndex });
+    lastSyncRef.current = Date.now();
+  }, [duration, currentTrack, isPlaying, volume, queue, queueIndex, broadcastPlaybackState]); // eslint-disable-line
+
+  // Keep store's seekTo up-to-date whenever seek changes
+  useEffect(() => { registerSeek((t) => { audioRef.current.currentTime = t; setCurrentTime(t); }); }, []); // eslint-disable-line
+
   const isActive = isActiveDevice();
 
-  /* ─ Audio: load new track ─ */
+  // ─────────────────────────────────────────────────────────────────────────
+  // CORE FIX: Watch activeDeviceId — when THIS device becomes the active one,
+  // immediately load + seek + play, regardless of whether isPlaying changed.
+  // ─────────────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const wasThisDeviceActive =
+      prevActiveRef.current === null ||          // initial state
+      prevActiveRef.current === thisDeviceId ||  // was already this device
+      prevActiveRef.current === '';              // no active device (= local)
+
+    const isNowThisDeviceActive =
+      !activeDeviceId || activeDeviceId === thisDeviceId;
+
+    const justBecameActive = !wasThisDeviceActive && isNowThisDeviceActive;
+    const justBecameInactive = wasThisDeviceActive && !isNowThisDeviceActive;
+
+    if (justBecameActive && currentTrack) {
+      // ── This device was just selected: load track, seek, play immediately ──
+      const audio = audioRef.current;
+      const src   = api.streamTrack(currentTrack.id);
+
+      const startPlaying = () => {
+        // Sync to exact server position
+        if (Math.abs(audio.currentTime - currentTime) > 0.5) {
+          audio.currentTime = currentTime;
+        }
+        audio.volume = volume;
+        if (isPlaying) {
+          audio.play().catch(e => console.warn('[Player] Transfer auto-play blocked:', e));
+        }
+      };
+
+      if (decodeURIComponent(audio.src) !== decodeURIComponent(src)) {
+        // Track differs — reload it first
+        audio.src = src;
+        audio.load();
+        audio.addEventListener('canplay', startPlaying, { once: true });
+      } else {
+        // Same track — just seek + play
+        startPlaying();
+      }
+    }
+
+    if (justBecameInactive) {
+      // ── This device is no longer active: stop its audio ──
+      audioRef.current.pause();
+    }
+
+    prevActiveRef.current = activeDeviceId;
+  }, [activeDeviceId, thisDeviceId]); // eslint-disable-line
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Load / play when currentTrack changes (normal local play)
+  // ─────────────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!currentTrack) return;
     const audio = audioRef.current;
     const src   = api.streamTrack(currentTrack.id);
+
     if (decodeURIComponent(audio.src) !== decodeURIComponent(src)) {
       audio.src = src;
       audio.load();
@@ -61,74 +127,110 @@ export default function Player() {
     else audio.pause();
   }, [currentTrack?.id]); // eslint-disable-line
 
-  /* ─ Audio: play / pause ─ */
+  // ─────────────────────────────────────────────────────────────────────────
+  // forcePlayTick: triggered by the 'play' command from another device.
+  // Since isPlaying might already be true, we can't rely on [isPlaying] effect.
+  // Instead, directly call audio.play() whenever this counter increments.
+  // ─────────────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (forcePlayTick === 0) return; // skip initial mount
+    if (!currentTrack) return;
+    const audio = audioRef.current;
+    // Sync position before playing
+    if (Math.abs(audio.currentTime - currentTime) > 1) {
+      audio.currentTime = currentTime;
+    }
+    audio.play().catch(e => console.warn('[Player] forcePlay blocked by browser:', e));
+  }, [forcePlayTick]); // eslint-disable-line
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Play / pause toggle (local)
+  // ─────────────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!currentTrack) return;
     const audio = audioRef.current;
     if (isPlaying && isActive) audio.play().catch(() => {});
     else audio.pause();
-    // Broadcast immediately on play/pause
+
+    // Broadcast state change immediately (not from a remote update)
     if (!isRemoteUpdateRef.current) {
-      broadcastPlaybackState({ currentTrack, isPlaying, currentTime, volume, queue, queueIndex });
+      broadcastPlaybackState({
+        currentTrack, isPlaying,
+        currentTime: audio.currentTime, // use real position, not stale store value
+        volume, queue, queueIndex,
+      });
       lastSyncRef.current = Date.now();
     }
   }, [isPlaying]); // eslint-disable-line
 
-  /* ─ Audio: volume ─ */
-  useEffect(() => { audioRef.current.volume = volume; }, [volume]);
-
-  /* ─ Audio: seek from remote ─ */
+  // ─────────────────────────────────────────────────────────────────────────
+  // Remote seek: when server pushes a new currentTime, sync audio
+  // ─────────────────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (isRemoteUpdateRef.current && Math.abs(audioRef.current.currentTime - currentTime) > 2) {
+    if (isRemoteUpdateRef.current && Math.abs(audioRef.current.currentTime - currentTime) > 1) {
       audioRef.current.currentTime = currentTime;
     }
   }, [currentTime]); // eslint-disable-line
 
-  /* ─ Audio: event listeners ─ */
+  // Volume
+  useEffect(() => { audioRef.current.volume = volume; }, [volume]);
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Audio events (runs every render so closures are always fresh)
+  // ─────────────────────────────────────────────────────────────────────────
   useEffect(() => {
     const audio = audioRef.current;
 
     const onTime = () => {
       if (dragging) return;
       setCurrentTime(audio.currentTime);
-      if (isActive && Date.now() - lastSyncRef.current > 5000 && !isRemoteUpdateRef.current) {
+      // Throttled sync: only the active device pushes playback state
+      if (isActive && !isRemoteUpdateRef.current && Date.now() - lastSyncRef.current > 4000) {
         lastSyncRef.current = Date.now();
-        broadcastPlaybackState({ currentTrack, isPlaying, currentTime: audio.currentTime, volume, queue, queueIndex });
+        broadcastPlaybackState({
+          currentTrack, isPlaying,
+          currentTime: audio.currentTime,
+          volume, queue, queueIndex,
+        });
       }
     };
+
     const onMeta  = () => setDuration(audio.duration);
-    const onEnded = () => { repeat === 'one' ? (audio.currentTime = 0, audio.play()) : nextTrack(); };
-
-    audio.addEventListener('timeupdate',    onTime);
-    audio.addEventListener('loadedmetadata', onMeta);
-    audio.addEventListener('ended',         onEnded);
-    return () => {
-      audio.removeEventListener('timeupdate',    onTime);
-      audio.removeEventListener('loadedmetadata', onMeta);
-      audio.removeEventListener('ended',         onEnded);
+    const onEnded = () => {
+      if (repeat === 'one') { audio.currentTime = 0; audio.play(); }
+      else nextTrack();
     };
-  }); // run every render so closures stay fresh
 
-  /* ─ Seek helpers ─ */
-  const seek = useCallback((ratio) => {
-    if (!duration) return;
-    const t = Math.max(0, Math.min(ratio, 1)) * duration;
-    audioRef.current.currentTime = t;
-    setCurrentTime(t);
-    broadcastPlaybackState({ currentTrack, isPlaying, currentTime: t, volume, queue, queueIndex });
-  }, [duration, currentTrack, isPlaying, volume, queue, queueIndex, broadcastPlaybackState]); // eslint-disable-line
+    audio.addEventListener('timeupdate',     onTime);
+    audio.addEventListener('loadedmetadata', onMeta);
+    audio.addEventListener('ended',          onEnded);
+    return () => {
+      audio.removeEventListener('timeupdate',     onTime);
+      audio.removeEventListener('loadedmetadata', onMeta);
+      audio.removeEventListener('ended',          onEnded);
+    };
+  }); // intentionally no deps — runs every render for fresh closures
 
-  const getRatioFromEvent = (e, el) => {
-    const rect = el.getBoundingClientRect();
-    return (e.clientX - rect.left) / rect.width;
+  // ─────────────────────────────────────────────────────────────────────────
+  // Seek helpers
+  // ─────────────────────────────────────────────────────────────────────────
+
+  const getRatio = (e, el) => {
+    const r = el.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   };
 
   const handleMouseDown = (e) => {
     e.preventDefault();
     setDragging(true);
-    seek(getRatioFromEvent(e, progressRef.current));
-    const onMove = (mv) => seek(getRatioFromEvent(mv, progressRef.current));
-    const onUp   = (mv) => { seek(getRatioFromEvent(mv, progressRef.current)); setDragging(false); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+    seek(getRatio(e, progressRef.current));
+    const onMove = (mv) => seek(getRatio(mv, progressRef.current));
+    const onUp   = (mv) => {
+      seek(getRatio(mv, progressRef.current));
+      setDragging(false);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup',   onUp);
+    };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup',   onUp);
   };
@@ -140,21 +242,16 @@ export default function Player() {
 
   const toggleMute = () => setVolume(volume > 0 ? 0 : 0.7);
 
-  const pct = duration ? (currentTime / duration) * 100 : 0;
+  const pct         = duration ? (currentTime / duration) * 100 : 0;
   const albumArtUrl = currentTrack?.hasAlbumArt ? api.getAlbumArt(currentTrack.id) : null;
 
-  // Current playing device info
-  const activeDevice  = devices.find(d => d.id === (activeDeviceId || thisDeviceId));
-  const isOnThisDevice = !activeDeviceId || activeDeviceId === thisDeviceId;
-  const deviceLabel   = isOnThisDevice ? 'This device' : (activeDevice?.name ?? 'Another device');
-  const deviceType    = activeDevice?.type ?? 'computer';
+  const activeDevice    = devices.find(d => d.id === (activeDeviceId || thisDeviceId));
+  const isOnThisDevice  = !activeDeviceId || activeDeviceId === thisDeviceId;
+  const deviceLabel     = isOnThisDevice ? 'This device' : (activeDevice?.name ?? 'Another device');
+  const deviceType      = activeDevice?.type ?? 'computer';
 
   return (
     <>
-      {/* ══ Full-screen Now Playing ══ */}
-      {showNowPlaying && (
-        <NowPlayingScreen onSeek={(t) => { audioRef.current.currentTime = t; setCurrentTime(t); }} />
-      )}
 
       {/* ══ Device Picker popup ══ */}
       {showDevicePicker && (
@@ -163,14 +260,13 @@ export default function Player() {
         </div>
       )}
 
-      {/* ══ PLAYER BAR ══ */}
+      {/* ══ SPOTIFY PLAYER BAR ══ */}
       <div className="sp-player">
 
         {/* ── LEFT: Track info ── */}
         <div className="sp-player-left">
           {currentTrack ? (
             <>
-              {/* Album art — click to open full-screen */}
               <button
                 className="sp-art"
                 onClick={() => setShowNowPlaying(true)}
@@ -264,7 +360,6 @@ export default function Player() {
             <ListMusic size={16} />
           </button>
 
-          {/* Device button — the main entry point */}
           <button
             className={`sp-device-btn ${showDevicePicker ? 'sp-icon-active' : ''}`}
             onClick={() => setShowDevicePicker(!showDevicePicker)}
@@ -283,33 +378,19 @@ export default function Player() {
               {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
             </button>
             <div className="sp-vol-track-wrap">
-              <div className="sp-vol-track" onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                setVolume((e.clientX - rect.left) / rect.width);
-              }}>
-                <div className="sp-vol-fill" style={{ width: `${volume * 100}%` }} />
+              <div
+                className="sp-vol-track"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setVolume((e.clientX - rect.left) / rect.width);
+                }}
+              >
+                <div className="sp-vol-fill"  style={{ width: `${volume * 100}%` }} />
                 <div className="sp-vol-thumb" style={{ left: `${volume * 100}%` }} />
               </div>
             </div>
           </div>
         </div>
-      </div>
-
-      {/* ── Playing-on bar (below player, right side) ── */}
-      <div className="sp-playing-on-bar">
-        <button
-          className="sp-playing-on-btn"
-          onClick={() => setShowDevicePicker(!showDevicePicker)}
-        >
-          <Cast size={11} className={isConnected ? 'text-green-400' : 'text-gray-600'} />
-          <span>
-            {isOnThisDevice ? 'Listening on' : 'Playing on'}
-            {' '}
-            <span className={isOnThisDevice ? 'text-white' : 'text-green-400'}>
-              {deviceLabel}
-            </span>
-          </span>
-        </button>
       </div>
     </>
   );

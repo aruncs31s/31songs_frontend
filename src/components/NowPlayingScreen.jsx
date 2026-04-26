@@ -11,7 +11,7 @@ const fmt = (s) => {
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 };
 
-export default function NowPlayingScreen({ onSeek }) {
+export default function NowPlayingScreen() {
   const progressRef = useRef(null);
   const {
     currentTrack, isPlaying, currentTime, duration, volume,
@@ -20,6 +20,7 @@ export default function NowPlayingScreen({ onSeek }) {
     nextTrack, previousTrack,
     setShowNowPlaying, setShowDevicePicker,
     devices, activeDeviceId, thisDeviceId, isConnected,
+    seekTo,
   } = usePlayerStore();
 
   // Close on Escape
@@ -36,9 +37,10 @@ export default function NowPlayingScreen({ onSeek }) {
 
   const handleProgressDown = (e) => {
     e.preventDefault();
-    onSeek(getRatio(e, progressRef.current) * duration);
-    const onMove = (mv) => onSeek(getRatio(mv, progressRef.current) * duration);
-    const onUp   = (mv) => { onSeek(getRatio(mv, progressRef.current) * duration); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+    if (!seekTo) return;
+    seekTo(getRatio(e, progressRef.current) * duration);
+    const onMove = (mv) => seekTo(getRatio(mv, progressRef.current) * duration);
+    const onUp   = (mv) => { seekTo(getRatio(mv, progressRef.current) * duration); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };

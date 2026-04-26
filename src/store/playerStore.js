@@ -11,6 +11,8 @@ export const usePlayerStore = create((set, get) => ({
   queueIndex: 0,
   repeat: 'off', // off, one, all
   shuffle: false,
+  forcePlayTick: 0,  // bumped each time we need to force-start audio
+  seekTo: null,      // (t: number) => void — set by Player.jsx
 
   // UI state
   showQueue: false,
@@ -28,6 +30,7 @@ export const usePlayerStore = create((set, get) => ({
   // Player controls
   setCurrentTrack: (track) => set({ currentTrack: track }),
   setIsPlaying: (isPlaying) => set({ isPlaying }),
+  forcePlay: () => set((s) => ({ isPlaying: true, forcePlayTick: s.forcePlayTick + 1 })),
   setCurrentTime: (time) => set({ currentTime: time }),
   setDuration: (duration) => set({ duration }),
   setVolume: (volume) => set({ volume: Math.max(0, Math.min(1, volume)) }),
@@ -42,6 +45,7 @@ export const usePlayerStore = create((set, get) => ({
   setSelectedPlaylistId: (id) => set({ selectedPlaylistId: id }),
   setShowNowPlaying: (show) => set({ showNowPlaying: show }),
   setShowDevicePicker: (show) => set({ showDevicePicker: show }),
+  registerSeek: (fn) => set({ seekTo: fn }),
 
   // Device sync controls
   setDevices: (devices) => set({ devices }),

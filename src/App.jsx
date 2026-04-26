@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Play } from 'lucide-react';
+import { Play, Music2 } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import Player from './components/Player';
+import MobilePlayer from './components/MobilePlayer';
+import MobileNav from './components/MobileNav';
 import TrackList from './components/TrackList';
 import PlaylistView from './components/PlaylistView';
 import NowPlayingScreen from './components/NowPlayingScreen';
@@ -9,15 +11,14 @@ import { usePlayerStore } from './store/playerStore';
 import api from './services/api';
 import './index.css';
 
+/* ─── Home Page ─────────────────────────────────────── */
 function HomePage() {
   const [tracks, setTracks] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [stats, setStats] = useState(null);
-  const { setQueue, playTrack } = usePlayerStore();
+  const { playTrack } = usePlayerStore();
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
+  useEffect(() => { fetchInitialData(); }, []);
 
   const fetchInitialData = async () => {
     setIsLoading(true);
@@ -28,69 +29,104 @@ function HomePage() {
       ]);
       setTracks(tracksRes.data || []);
       setStats(statsRes?.data || null);
-    } catch (error) {
-      console.error('Error fetching data:', error);
+    } catch (err) {
+      console.error('Error fetching data:', err);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handlePlayTrack = (track) => {
-    playTrack(track, tracks);
-  };
-
   return (
-    <div className="flex-1 overflow-y-auto main-scroll">
-      {/* Hero Section */}
-      <div className="bg-gradient-to-b from-primary/20 to-secondary p-6 md:p-12 border-b border-tertiary">
-        <h1 className="text-3xl md:text-5xl font-bold mb-3">Welcome to 31 Songs</h1>
-        <p className="text-gray-400 text-sm md:text-base max-w-xl">
-          Your music library. Stream on any device, pick up right where you left off.
+    <div className="sp-main-scroll">
+      {/* Hero header */}
+      <div className="sp-content-header">
+        <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 6 }}>
+          Good evening
+        </h1>
+        <p style={{ color: '#b3b3b3', fontSize: 14 }}>
+          Your music library — stream anywhere, pick up where you left off.
         </p>
       </div>
 
-      {/* Stats */}
-      {stats && (
-        <div className="p-4 md:p-8 border-b border-tertiary">
-          <h2 className="text-xl font-bold mb-4">Your Stats</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              { label: 'Total Tracks',   value: stats.totalTracks || 0 },
-              { label: 'Times Played',   value: stats.timesPlayed || 0 },
-              { label: 'Total Listened', value: formatHours(stats.totalDuration) },
-              { label: 'Avg. Duration',  value: formatSeconds(stats.avgDuration) },
-            ].map(({ label, value }) => (
-              <div key={label} className="bg-tertiary p-4 rounded-xl">
-                <p className="text-gray-400 text-xs mb-1">{label}</p>
-                <p className="text-2xl font-bold text-primary">{value}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="sp-content-section">
+        {/* Stats */}
+        {stats && stats.totalTracks > 0 && (
+          <>
+            <h2 className="sp-section-title">Your Stats</h2>
+            <div className="sp-stats-grid" style={{ marginBottom: 32 }}>
+              {[
+                { label: 'Total Tracks', value: stats.totalTracks, accent: true },
+                { label: 'Times Played', value: stats.timesPlayed },
+                { label: 'Total Listened', value: formatHours(stats.totalDuration) },
+                { label: 'Avg. Duration', value: formatSeconds(stats.avgDuration) },
+              ].map(({ label, value, accent }) => (
+                <div key={label} className="sp-stat-card">
+                  <p className="sp-stat-label">{label}</p>
+                  <p className={`sp-stat-value ${accent ? 'sp-stat-accent' : ''}`}>{value}</p>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
-      {/* Tracks */}
-      <div className="p-4 md:p-8">
-        <h2 className="text-xl font-bold mb-4">All Tracks</h2>
+        {/* Quick picks — recent tracks */}
+        {tracks.length > 0 && (
+          <>
+            <h2 className="sp-section-title">Recently Added</h2>
+            <div className="sp-featured-grid" style={{ marginBottom: 32 }}>
+              {tracks.slice(0, 8).map((track) => {
+                const art = track.hasAlbumArt ? api.getAlbumArt(track.id) : null;
+                return (
+                  <div
+                    key={track.id}
+                    className="sp-featured-item"
+                    onClick={() => playTrack(track, tracks)}
+                  >
+                    <div className="sp-featured-art">
+                      {art ? <img src={art} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '♫'}
+                    </div>
+                    <span className="sp-featured-text">{track.title}</span>
+                    <button
+                      className="sp-featured-play"
+                      onClick={(e) => { e.stopPropagation(); playTrack(track, tracks); }}
+                      aria-label={`Play ${track.title}`}
+                    >
+                      <Play size={20} fill="currentColor" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* All tracks */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <h2 className="sp-section-title" style={{ marginBottom: 0 }}>All Tracks</h2>
+          {tracks.length > 0 && (
+            <span style={{ fontSize: 13, color: '#b3b3b3' }}>{tracks.length} songs</span>
+          )}
+        </div>
         {isLoading ? (
-          <div className="text-center text-gray-500 py-12">Loading tracks…</div>
+          <LoadingSpinner />
         ) : tracks.length > 0 ? (
-          <TrackList tracks={tracks} onTrackSelect={handlePlayTrack} />
+          <TrackList tracks={tracks} onTrackSelect={(t) => playTrack(t, tracks)} />
         ) : (
-          <div className="text-center text-gray-500 py-12">No tracks found</div>
+          <EmptyState />
         )}
       </div>
     </div>
   );
 }
 
+/* ─── Browse Page ───────────────────────────────────── */
 function BrowsePage() {
   const [view, setView] = useState('tracks');
   const [items, setItems] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const { playTrack } = usePlayerStore();
 
-  useEffect(() => { fetchItems(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchItems(); }, [view]); // eslint-disable-line
 
   const fetchItems = async () => {
     setIsLoading(true);
@@ -100,148 +136,169 @@ function BrowsePage() {
       else if (view === 'artists') res = await api.getArtists({ limit: 100 });
       else if (view === 'albums')  res = await api.getAlbums({ limit: 100 });
       setItems(res.data || []);
-    } catch (error) {
-      console.error('Error fetching:', error);
+    } catch (err) {
+      console.error('Error fetching:', err);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="flex-1 overflow-y-auto main-scroll p-4 md:p-8">
-
-      <div className="flex gap-2 mb-6 overflow-x-auto pb-1">
-        {['tracks', 'artists', 'albums'].map((v) => (
-          <button
-            key={v}
-            onClick={() => setView(v)}
-            className={`px-5 py-2 rounded-full text-sm font-semibold transition whitespace-nowrap ${
-              view === v ? 'bg-primary text-black' : 'bg-tertiary text-white hover:bg-gray-700'
-            }`}
-          >
-            {v.charAt(0).toUpperCase() + v.slice(1)}
-          </button>
-        ))}
-      </div>
-
-      {isLoading ? (
-        <div className="text-center text-gray-500 py-12">Loading…</div>
-      ) : view === 'tracks' ? (
-        <TrackList tracks={items} onTrackSelect={(t) => playTrack(t, items)} />
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          {items.map((item) => (
-            <div
-              key={item.id || item.name}
-              className="bg-tertiary rounded-xl p-4 hover:bg-gray-700 transition cursor-pointer group"
+    <div className="sp-main-scroll">
+      <div className="sp-content-header">
+        <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 16 }}>Browse</h1>
+        {/* Filter pills */}
+        <div style={{ display: 'flex', gap: 8 }}>
+          {['tracks', 'artists', 'albums'].map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              style={{
+                padding: '6px 16px',
+                borderRadius: 99,
+                border: 'none',
+                fontSize: 14,
+                fontWeight: 700,
+                cursor: 'pointer',
+                transition: 'background 0.15s, color 0.15s',
+                background: view === v ? '#fff' : 'rgba(255,255,255,0.12)',
+                color: view === v ? '#000' : '#fff',
+              }}
             >
-              <div className="w-full aspect-square bg-gradient-to-br from-primary/40 to-green-900 rounded-lg flex items-center justify-center mb-3 group-hover:scale-105 transition">
-                <span className="text-4xl opacity-40">♪</span>
-              </div>
-              <p className="font-semibold truncate text-sm">{item.name || item.title}</p>
-              <p className="text-xs text-gray-400 truncate mt-0.5">
-                {item.artist || (item.trackCount ? `${item.trackCount} tracks` : '')}
-              </p>
-            </div>
+              {v.charAt(0).toUpperCase() + v.slice(1)}
+            </button>
           ))}
         </div>
-      )}
+      </div>
+
+      <div className="sp-content-section">
+        {isLoading ? (
+          <LoadingSpinner />
+        ) : view === 'tracks' ? (
+          <TrackList tracks={items} onTrackSelect={(t) => playTrack(t, items)} />
+        ) : (
+          <div className="sp-card-grid">
+            {items.map((item) => (
+              <div key={item.id || item.name} className="sp-card">
+                <div className="sp-card-art">
+                  <span>♪</span>
+                  <button className="sp-card-play-btn" aria-label="Play">
+                    <Play size={22} fill="currentColor" />
+                  </button>
+                </div>
+                <p className="sp-card-name">{item.name || item.title}</p>
+                <p className="sp-card-sub">
+                  {item.artist || (item.trackCount ? `${item.trackCount} tracks` : '')}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-function NowPlayingQueuePage() {
-  const { queue, currentTrack, queueIndex, setQueueIndex, removeFromQueue, playTrack } = usePlayerStore();
+/* ─── Queue Page ────────────────────────────────────── */
+function QueuePage() {
+  const { queue, queueIndex, setQueueIndex, removeFromQueue, playTrack } = usePlayerStore();
 
   return (
-    <div className="flex-1 overflow-y-auto main-scroll p-4 md:p-8">
-      <h1 className="text-2xl font-bold mb-6">Up Next</h1>
-
-      {queue.length === 0 ? (
-        <div className="text-center text-gray-500 py-16">
-          <p className="text-5xl mb-4">♫</p>
-          <p>Queue is empty. Start playing a track!</p>
-        </div>
-      ) : (
-        <div className="space-y-1">
-          {queue.map((track, index) => {
-            const isCurrent = index === queueIndex;
-            return (
-              <div
-                key={`${track.id}-${index}`}
-                className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition group ${
-                  isCurrent
-                    ? 'bg-primary/15 border border-primary/30'
-                    : 'hover:bg-tertiary'
-                }`}
-                onClick={() => {
-                  setQueueIndex(index);
-                  playTrack(track);
-                }}
-              >
-                <span className={`w-6 text-center text-sm font-mono flex-shrink-0 ${isCurrent ? 'text-primary' : 'text-gray-500'}`}>
-                  {isCurrent ? '▶' : index + 1}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className={`font-semibold truncate text-sm ${isCurrent ? 'text-primary' : ''}`}>{track.title}</p>
-                  <p className="text-xs text-gray-400 truncate">{track.artist}</p>
-                </div>
-                <button
-                  onClick={(e) => { e.stopPropagation(); removeFromQueue(index); }}
-                  className="opacity-0 group-hover:opacity-100 text-gray-500 hover:text-red-400 transition px-2 py-1 text-xs rounded"
+    <div className="sp-main-scroll">
+      <div className="sp-content-header">
+        <h1 style={{ fontSize: 32, fontWeight: 900 }}>Up Next</h1>
+      </div>
+      <div className="sp-content-section">
+        {queue.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '64px 0', color: '#b3b3b3' }}>
+            <Music2 size={64} style={{ marginBottom: 16, opacity: 0.3 }} />
+            <p style={{ fontSize: 18, fontWeight: 700 }}>Queue is empty</p>
+            <p style={{ fontSize: 14, marginTop: 8 }}>Start playing a track to fill it up</p>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {queue.map((track, index) => {
+              const isCurrent = index === queueIndex;
+              return (
+                <div
+                  key={`${track.id}-${index}`}
+                  onClick={() => { setQueueIndex(index); playTrack(track); }}
+                  className={isCurrent ? 'sp-track-row playing' : 'sp-track-row'}
+                  style={{ gridTemplateColumns: '40px 1fr auto' }}
                 >
-                  Remove
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  <div className="sp-track-num">
+                    {isCurrent
+                      ? <Equalizer />
+                      : <span className="sp-track-num-text" style={{ display: 'block' }}>{index + 1}</span>
+                    }
+                  </div>
+                  <div className="sp-track-main">
+                    <div className="sp-track-art"><span>♫</span></div>
+                    <div className="sp-track-info">
+                      <p className={`sp-track-title ${isCurrent ? 'active' : ''}`}>{track.title}</p>
+                      <p className="sp-track-artist">{track.artist}</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); removeFromQueue(index); }}
+                    style={{
+                      background: 'none', border: 'none', color: '#535353',
+                      cursor: 'pointer', fontSize: 12, padding: '4px 8px', borderRadius: 4,
+                      transition: 'color 0.15s',
+                    }}
+                    onMouseEnter={e => e.target.style.color = '#ff4c4c'}
+                    onMouseLeave={e => e.target.style.color = '#535353'}
+                  >
+                    Remove
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
+/* ─── App Shell ─────────────────────────────────────── */
 export default function App() {
   const [currentPage, setCurrentPage] = useState('home');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState(null);
   const [playlists, setPlaylists] = useState([]);
-  const { playTrack, setVolume, setCurrentTime, setCurrentTrack, showNowPlaying, setShowNowPlaying } = usePlayerStore();
+  const {
+    playTrack, setVolume, setCurrentTime, setCurrentTrack,
+    showNowPlaying, setShowNowPlaying,
+  } = usePlayerStore();
 
   useEffect(() => {
     initializeApp();
     fetchPlaylists();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line
 
   const initializeApp = async () => {
     try {
-      // Ensure session exists
       let sessionId = localStorage.getItem('sessionId');
       if (!sessionId) {
         const res = await api.createSession();
         sessionId = res.data.id;
         localStorage.setItem('sessionId', sessionId);
       }
-
-      // Restore last played state from server — this is what allows cross-device continuity
       try {
         const res = await api.getLastPlayed(sessionId);
         const lp = res?.data;
         if (lp?.trackId) {
-          // Fetch the track details
           const trackRes = await api.getTrack(lp.trackId);
           const track = trackRes?.data;
           if (track) {
             setCurrentTrack(track);
             if (lp.volume)   setVolume(lp.volume);
             if (lp.position) setCurrentTime(lp.position);
-            // Don't auto-play on restore; let the user decide
           }
         }
-      } catch {
-        // No last played state — that's fine
-      }
-    } catch (error) {
-      console.error('Error initializing app:', error);
+      } catch { /* no last played — fine */ }
+    } catch (err) {
+      console.error('Error initializing app:', err);
     }
   };
 
@@ -249,38 +306,92 @@ export default function App() {
     try {
       const res = await api.getPlaylists();
       setPlaylists(res.data || []);
-    } catch (error) {
-      console.error('Error fetching playlists:', error);
+    } catch (err) {
+      console.error('Error fetching playlists:', err);
     }
   };
 
-return (
-    <div className="flex h-screen bg-secondary overflow-hidden">
-      <Sidebar
-        playlists={playlists}
-        onPlaylistSelect={(id) => { setSelectedPlaylistId(id); setCurrentPage('playlist'); }}
-        onNavigate={setCurrentPage}
-        currentPage={currentPage}
-      />
+  const navigate = (page) => {
+    setCurrentPage(page);
+    if (page !== 'playlist') setSelectedPlaylistId(null);
+  };
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {currentPage === 'home' && <HomePage />}
-        {currentPage === 'tracks' && <BrowsePage />}
-        {currentPage === 'browse' && <BrowsePage />}
-        {currentPage === 'now-playing' && <NowPlayingQueuePage />}
-        {currentPage === 'playlist' && selectedPlaylistId && (
-          <PlaylistView
-            playlistId={selectedPlaylistId}
-            onBack={() => setCurrentPage('home')}
-          />
-        )}
+  return (
+    <div className="spotify-root">
+      {/* ── Body: sidebar + main ── */}
+      <div className="spotify-body">
+        {/* Left sidebar */}
+        <Sidebar
+          playlists={playlists}
+          onPlaylistSelect={(id) => { setSelectedPlaylistId(id); setCurrentPage('playlist'); }}
+          onNavigate={navigate}
+          currentPage={currentPage}
+        />
 
-        <Player />
-
-        {showNowPlaying && currentTrack && (
-          <NowPlayingScreen onClose={() => setShowNowPlaying(false)} />
-        )}
+        {/* Main panel */}
+        <main className="sp-main">
+          {currentPage === 'home' && <HomePage />}
+          {(currentPage === 'tracks' || currentPage === 'browse') && <BrowsePage />}
+          {currentPage === 'now-playing' && <QueuePage />}
+          {currentPage === 'playlist' && selectedPlaylistId && (
+            <PlaylistView
+              playlistId={selectedPlaylistId}
+              onBack={() => setCurrentPage('home')}
+            />
+          )}
+        </main>
       </div>
+
+      {/* ── Desktop player bar ── */}
+      <div className="sp-player-wrap">
+        <Player />
+      </div>
+
+      {/* ── Mobile mini player + bottom nav ── */}
+      <MobilePlayer onOpenNowPlaying={() => setShowNowPlaying(true)} />
+      <MobileNav currentPage={currentPage} onNavigate={navigate} />
+
+      {/* ── Full-screen now playing overlay ── */}
+      {showNowPlaying && (
+        <NowPlayingScreen onClose={() => setShowNowPlaying(false)} />
+      )}
+    </div>
+  );
+}
+
+/* ─── Shared tiny components ─────────────────────────── */
+function LoadingSpinner() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 200, color: '#b3b3b3', gap: 12 }}>
+      <div style={{
+        width: 24, height: 24, borderRadius: '50%',
+        border: '2px solid #535353', borderTopColor: '#1DB954',
+        animation: 'spin 0.8s linear infinite',
+      }} />
+      Loading…
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 0', color: '#b3b3b3' }}>
+      <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#282828', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+        <Play size={32} style={{ color: '#535353', marginLeft: 4 }} />
+      </div>
+      <p style={{ fontWeight: 700, marginBottom: 8 }}>No tracks found</p>
+      <p style={{ fontSize: 14 }}>Upload some music to get started</p>
+    </div>
+  );
+}
+
+function Equalizer() {
+  return (
+    <div className="sp-eq">
+      <div className="sp-eq-bar" />
+      <div className="sp-eq-bar" />
+      <div className="sp-eq-bar" />
     </div>
   );
 }
