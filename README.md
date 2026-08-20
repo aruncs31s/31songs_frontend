@@ -1,19 +1,20 @@
-# 31 Songs - Music Player Frontend
+# 31 Songs - Music Player Frontend 
+Note: Mostly AI
 
 A modern, responsive music player frontend built with **Vite**, **React**, and **Tailwind CSS**. This application provides a Spotify-like interface for browsing and playing music from your local library via the Go backend API.
 
 ## Features
 
-- 🎵 **Music Playback** - Stream audio files with full playback controls
-- 🎼 **Track Management** - Browse, search, and organize your music library
-- 📋 **Playlists** - Create, edit, and manage custom playlists
-- 🔊 **Volume Control** - Adjust volume and view playback progress
-- ⏸️ **Playback Controls** - Play, pause, skip forward/backward, repeat, and shuffle
-- 🎨 **Modern UI** - Beautiful dark theme inspired by Spotify
-- 📱 **Responsive Design** - Works seamlessly on desktop and tablet
-- 🔄 **Session Management** - Save playback state across sessions
-- 🔍 **Search** - Search tracks, albums, and artists
-- ⚡ **Fast & Efficient** - Built with Vite for instant HMR and fast builds
+-  **Music Playback** - Stream audio files with full playback controls
+-  **Track Management** - Browse, search, and organize your music library
+-  **Playlists** - Create, edit, and manage custom playlists
+-  **Volume Control** - Adjust volume and view playback progress
+-  **Playback Controls** - Play, pause, skip forward/backward, repeat, and shuffle
+-  **Modern UI** - Beautiful dark theme inspired by Spotify
+-  **Responsive Design** - Works seamlessly on desktop and tablet
+-  **Session Management** - Save playback state across sessions
+-  **Search** - Search tracks, albums, and artists
+-  **Fast & Efficient** - Built with Vite for instant HMR and fast builds
 
 ## Prerequisites
 
